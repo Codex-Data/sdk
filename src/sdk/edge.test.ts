@@ -1,5 +1,6 @@
 import { type ClientOptions, createClient } from "graphql-ws";
 
+import { version } from "../../package.json";
 import {
   BNB_EDGE_URL,
   createEdgeClient,
@@ -24,6 +25,10 @@ const transports: Array<{
   dispose: jest.Mock;
   terminate: jest.Mock;
 }> = [];
+const clientIdentity = {
+  "graphql-client-name": "@codex-data/sdk",
+  "graphql-client-version": version,
+};
 const sink = { next: jest.fn(), error: jest.fn(), complete: jest.fn() };
 const events = `subscription Events($input: OnTokenEventsCreatedInput!, $levels: [EventCommitmentLevel!]) {
   onTokenEventsCreated(input: $input, commitmentLevel: $levels) { events { transactionHash } }
@@ -109,7 +114,10 @@ it.each(["sdk", "withEdge"])(
       sink,
     );
     for (const { options } of transports) {
-      expect(options.connectionParams).toEqual({ Authorization: "customer" });
+      expect(options.connectionParams).toEqual({
+        Authorization: "customer",
+        ...(client instanceof Codex ? clientIdentity : {}),
+      });
     }
     if (!(client instanceof Codex)) {
       client.terminate();
@@ -180,7 +188,10 @@ it("routes generated Robinhood and BNB subscriptions and recreates both edge cli
     ROBINHOOD_EDGE_URL,
   ]);
   for (const { options } of transports.slice(3)) {
-    expect(options.connectionParams).toEqual({ Authorization: "refreshed" });
+    expect(options.connectionParams).toEqual({
+      Authorization: "refreshed",
+      ...clientIdentity,
+    });
   }
   await sdk.dispose();
   expect(
@@ -441,6 +452,7 @@ it("splits raw and generated mixed SDK subscriptions between main and edge", asy
   sdk.subscribe(events, variables, sink, { useEdge: true });
   expect(transports[3].options.connectionParams).toEqual({
     Authorization: "new-customer",
+    ...clientIdentity,
   });
   expect(transports[1].dispose).toHaveBeenCalledTimes(1);
   await sdk.dispose();

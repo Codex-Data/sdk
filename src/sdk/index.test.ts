@@ -1,5 +1,6 @@
 import { DocumentNode } from "graphql";
 
+import { version } from "../../package.json";
 import { ApiConfig, Codex } from "./index";
 
 const getNetworksDocument = {
@@ -252,6 +253,50 @@ describe("Codex", () => {
       const sdkWithFetch = new Codex("test-key", { fetch: fetchMock });
       await sdkWithFetch.query(getNetworksDocument, {});
       expect(fetchMock).toHaveBeenCalled();
+    });
+  });
+
+  describe("client identity", () => {
+    const sentHeaders = async (config: Partial<ApiConfig>) => {
+      const fetchMock = jest.fn<
+        Promise<Response>,
+        [RequestInfo | URL, RequestInit?]
+      >(
+        async () =>
+          new Response(JSON.stringify({ data: { getNetworks: [] } }), {
+            headers: { "Content-Type": "application/json" },
+          }),
+      );
+      await new Codex("test-key", {
+        ws: false,
+        ...config,
+        fetch: fetchMock,
+      }).send(getNetworksString);
+      return new Headers(fetchMock.mock.calls[0][1]?.headers);
+    };
+
+    it("sends the SDK name and package version to Codex", async () => {
+      const headers = await sentHeaders({});
+      expect(headers.get("graphql-client-name")).toBe("@codex-data/sdk");
+      expect(headers.get("graphql-client-version")).toBe(version);
+      expect(headers.get("x-apollo-operation-name")).toBe("query");
+    });
+
+    it("lets the caller name its own client", async () => {
+      const headers = await sentHeaders({
+        headers: { "graphql-client-name": "my-app" },
+      });
+      expect(headers.get("graphql-client-name")).toBe("my-app");
+    });
+
+    it.each([
+      "https://proxy.example.com/graphql",
+      "https://notcodex.io/graphql",
+      "https://codex.io.example.com/graphql",
+    ])("adds no headers for %s", async (apiUrl) => {
+      const headers = await sentHeaders({ apiUrl });
+      expect(headers.has("graphql-client-name")).toBe(false);
+      expect(headers.has("graphql-client-version")).toBe(false);
     });
   });
 

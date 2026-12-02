@@ -19,6 +19,7 @@ import { invariant } from "./invariant";
 import { Mutation } from "./Mutation";
 import { Query } from "./Query";
 import { Subscribe } from "./Subscribe";
+import { SDK_VERSION } from "./version";
 
 export type CleanupFunction = () => void;
 
@@ -53,6 +54,13 @@ const defaultConfig: ApiConfig = {
   apiRealtimeUrl: `wss://graph.codex.io/graphql`,
   ws: true,
 };
+
+const clientIdentity = {
+  "graphql-client-name": "@codex-data/sdk",
+  "graphql-client-version": SDK_VERSION,
+};
+
+const CODEX_API_URL = /^https:\/\/([a-z0-9-]+\.)*codex\.io(\/|$)/i;
 
 export class Codex {
   private client: GraphQLClient;
@@ -96,6 +104,7 @@ export class Codex {
         "Content-Type": "application/json",
         Authorization: this.apiKey,
         "X-Apollo-Operation-Name": "query",
+        ...(CODEX_API_URL.test(config.apiUrl) ? clientIdentity : {}),
         ...config.headers,
       }),
       fetch: config.fetch,
@@ -109,6 +118,7 @@ export class Codex {
       url: config.apiRealtimeUrl,
       connectionParams: {
         Authorization: this.apiKey,
+        ...clientIdentity,
         ...config.wsHeaders,
       },
     };

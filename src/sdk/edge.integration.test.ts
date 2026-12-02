@@ -17,6 +17,7 @@ import {
 } from "graphql-ws";
 import WebSocket from "isomorphic-ws";
 
+import { version } from "../../package.json";
 import { DEFAULT_EDGE_URL, ROBINHOOD_EDGE_URL, withEdge } from "./edge";
 import { planEdgeSubscription } from "./edgeSubscription";
 import { Codex } from "./index";
@@ -198,7 +199,11 @@ it("keeps SDK subscriptions on main until a valid edge opt-in and disposes both 
     const mainInit = once(main.server, "init");
     const mainRequest = once(main.server, "subscription");
     sdk.subscribe(edgeQuery, variables, sink);
-    expect((await mainInit)[0]).toEqual({ Authorization: "customer" });
+    expect((await mainInit)[0]).toEqual({
+      Authorization: "customer",
+      "graphql-client-name": "@codex-data/sdk",
+      "graphql-client-version": version,
+    });
     expect((await mainRequest)[0]).toEqual(expected);
     expect(edge.server.clients.size).toBe(0);
     expect(() =>
@@ -214,7 +219,11 @@ it("keeps SDK subscriptions on main until a valid edge opt-in and disposes both 
     sdk.subscribe(edgeQuery, variables, sink, { useEdge: true });
     variables.input.networkId = 1;
     variables.levels[0] = "Confirmed";
-    expect((await edgeInit)[0]).toEqual({ Authorization: "customer" });
+    expect((await edgeInit)[0]).toEqual({
+      Authorization: "customer",
+      "graphql-client-name": "@codex-data/sdk",
+      "graphql-client-version": version,
+    });
     expect((await edgeRequest)[0]).toEqual(plan.payload);
     expect((await confirmedRequest)[0]).toEqual(plan.mainPayload);
   } finally {
