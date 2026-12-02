@@ -32,6 +32,8 @@
     "build:edge": "esbuild src/edge.ts --bundle --format=esm --platform=neutral --packages=external --target=es2020 --outfile=dist/edge.mjs",
     "fetch:schema": "tsx src/scripts/fetchSchema.ts",
     "schema:diff": "tsx src/scripts/schemaDiff.ts",
+    "generate:version": "tsx src/scripts/generateVersion.ts",
+    "version": "pnpm run generate:version && git add src/sdk/version.ts",
     "generate:configs": "tsx src/scripts/generateNetworkConfigs.ts",
     "generate:graphql": "tsx src/scripts/generateGraphql.ts",
     "build:sdk": "tsx src/scripts/buildSdk.ts",
