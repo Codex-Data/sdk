@@ -305,6 +305,46 @@ const unsubscribe = sdk.subscriptions.onEventsCreated(
 );
 ```
 
+## Stream Live EVM Transfers
+
+[`onTransfersCreated`](https://docs.codex.io/api-reference/subscriptions/ontransferscreated) streams native coin and fungible token transfers on **supported EVM networks only**. Solana and other non-EVM networks are unsupported. Use the main WebSocket endpoint with a Growth or Enterprise key.
+
+This example selects ETH transfers on Ethereum worth at least $1,000. Use `"native"` for the network coin or a contract address for a token.
+
+```typescript
+import { Codex } from "@codex-data/sdk";
+
+const sdk = new Codex(process.env.CODEX_API_KEY!);
+
+const unsubscribe = sdk.subscriptions.onTransfersCreated(
+  {
+    input: {
+      networkId: 1,
+      tokenAddresses: ["native"],
+      minValueUsd: "1000",
+    },
+  },
+  {
+    next: ({ data, errors }) => {
+      if (errors?.length) console.error(errors);
+      const transfer = data?.onTransfersCreated;
+      if (!transfer) return;
+      const { id, fromAddress, toAddress, shiftedAmount, valueUsd } = transfer;
+      console.log({ id, fromAddress, toAddress, shiftedAmount, valueUsd });
+    },
+    error: (error) => console.error(error),
+    complete: () => console.log("Stream ended"),
+  },
+);
+```
+
+Call `unsubscribe()` when you finish. The stream has no replay.
+
+- Supply one `networkId` and at least one of `tokenAddresses`, `fromAddresses` or `toAddresses`. Only keys with `TransferFeed` can omit all three.
+- Each list accepts 1 to 200 entries. A transfer must match every supplied list and any address within each list.
+- Omit `minValueUsd` to include transfers without a USD estimate. Check `valuationStatus` when `valueUsd` is null.
+- Use `id` to deduplicate overlapping subscriptions. One transaction can contain several transfers.
+
 ## Edge Subscriptions
 
 Pass `{ useEdge: true }` as the third argument to a generated subscription method (or the fourth argument to `sdk.subscribe`) to use a regional edge node. Solana (`1399811149`) routes to `wss://fra.edge.codex.io/graphql`; Robinhood Chain (`4663`) and BNB (`56`) route to `wss://iad.edge.codex.io/graphql` in `us-east-1`. Connections are created on demand and reused per endpoint.
@@ -516,6 +556,7 @@ IDs in the Codex API follow the pattern `address:networkId`:
 | [`onDetailedStatsUpdated`](https://docs.codex.io/api-reference/subscriptions/ondetailedstatsupdated)               | Live detailed stats updates                       |
 | [`onDetailedTokenStatsUpdated`](https://docs.codex.io/api-reference/subscriptions/ondetailedtokenstatsupdated)     | Live detailed token stats aggregated across pools |
 | [`onEventsCreated`](https://docs.codex.io/api-reference/subscriptions/oneventscreated)                             | Live buy/sell events for a pair                   |
+| [`onTransfersCreated`](https://docs.codex.io/api-reference/subscriptions/ontransferscreated)                       | Native coin and token transfers on EVM networks   |
 | [`onPricesUpdated`](https://docs.codex.io/api-reference/subscriptions/onpricesupdated)                             | Real-time prices for multiple tokens              |
 | [`onUnconfirmedEventsCreated`](https://docs.codex.io/api-reference/subscriptions/onunconfirmedeventscreated)       | Unconfirmed (mempool) trade events                |
 | [`onTokenEventsCreated`](https://docs.codex.io/api-reference/subscriptions/ontokeneventscreated)                   | Live events across all pools for a token          |
