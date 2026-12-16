@@ -340,7 +340,7 @@ const unsubscribe = sdk.subscriptions.onTransfersCreated(
 
 Call `unsubscribe()` when you finish. The stream does not replay transfers you missed.
 
-- Choose one `networkId` per subscription. Supply at least one of `tokenAddresses`, `fromAddresses` or `toAddresses`. Only keys with `TransferFeed` can omit all three lists, even with a USD minimum.
+- Choose one `networkId` per subscription. Supply at least one of `tokenAddresses`, `fromAddresses` or `toAddresses`. To omit all three lists, even with `minValueUsd`, [request network-wide transfer access](mailto:hello@codex.io?subject=Network-wide%20Transfer%20Access) for your API key.
 - Each list accepts 1 to 200 entries. A transfer must match at least one entry in each list you supply.
 - To watch a wallet in both directions, use `fromAddresses` in one subscription and `toAddresses` in another.
 - Omit `minValueUsd` to include transfers without a USD estimate. Even `"0"` excludes them. Check `valuationStatus` when `valueUsd` is null.
