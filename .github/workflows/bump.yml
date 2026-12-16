@@ -54,7 +54,10 @@ jobs:
         id: bump
         run: |
           if [ "${{ steps.diff.outputs.level }}" = "breaking" ]; then BUMP=minor; else BUMP=patch; fi
-          echo "tag=$(pnpm version $BUMP -m 'chore(release): %s')" >> "$GITHUB_OUTPUT"
+          # Read the tag from git: `pnpm version` runs the package's `version` script, which also prints to stdout.
+          pnpm version $BUMP -m 'chore(release): %s'
+          TAG=$(git describe --tags --exact-match)
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: Push commit and tag
         if: steps.gate.outputs.release == 'true'
         run: git push --follow-tags
