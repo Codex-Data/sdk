@@ -307,9 +307,9 @@ const unsubscribe = sdk.subscriptions.onEventsCreated(
 
 ## Stream Live EVM Transfers
 
-[`onTransfersCreated`](https://docs.codex.io/api-reference/subscriptions/ontransferscreated) streams native coin and fungible token transfers on **supported EVM networks only**. Solana and other non-EVM networks are unsupported. Use the main WebSocket endpoint with a Growth or Enterprise key.
+[`onTransfersCreated`](https://docs.codex.io/api-reference/subscriptions/ontransferscreated) streams native coin and fungible token transfers on **supported EVM networks only**. It does not cover Solana. Use a Growth or Enterprise key with the default WebSocket endpoint (`wss://graph.codex.io/graphql`).
 
-This example selects ETH transfers on Ethereum worth at least $1,000. Use `"native"` for the network coin or a contract address for a token.
+This example tracks ETH transfers on Ethereum with an estimated value of at least $1,000. Use `"native"` for the network's native coin or a contract address for a fungible token.
 
 ```typescript
 import { Codex } from "@codex-data/sdk";
@@ -338,12 +338,13 @@ const unsubscribe = sdk.subscriptions.onTransfersCreated(
 );
 ```
 
-Call `unsubscribe()` when you finish. The stream has no replay.
+Call `unsubscribe()` when you finish. The stream does not replay transfers you missed.
 
-- Supply one `networkId` and at least one of `tokenAddresses`, `fromAddresses` or `toAddresses`. Only keys with `TransferFeed` can omit all three.
-- Each list accepts 1 to 200 entries. A transfer must match every supplied list and any address within each list.
-- Omit `minValueUsd` to include transfers without a USD estimate. Check `valuationStatus` when `valueUsd` is null.
-- Use `id` to deduplicate overlapping subscriptions. One transaction can contain several transfers.
+- Choose one `networkId` per subscription. Supply at least one of `tokenAddresses`, `fromAddresses` or `toAddresses`. Only keys with `TransferFeed` can omit all three lists, even with a USD minimum.
+- Each list accepts 1 to 200 entries. A transfer must match at least one entry in each list you supply.
+- To watch a wallet in both directions, use `fromAddresses` in one subscription and `toAddresses` in another.
+- Omit `minValueUsd` to include transfers without a USD estimate. Even `"0"` excludes them. Check `valuationStatus` when `valueUsd` is null.
+- Use `id` to remove duplicate transfers across subscriptions. One transaction can contain several transfers.
 
 ## Edge Subscriptions
 
