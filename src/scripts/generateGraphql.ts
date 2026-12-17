@@ -7,6 +7,8 @@ import { mkdirp } from "mkdirp";
 import ora from "ora";
 import path from "path";
 
+import { prepareOperation } from "./generateFragments";
+
 type SchemaTypeDefinition = {
   kind:
     | "NON_NULL"
@@ -180,7 +182,28 @@ async function run() {
   // schema doesn't linger as an orphaned .graphql file and break codegen.
   const generatedRoot = path.join(__dirname, "..", "resources", "generated");
   for (const dir of ["mutations", "subscriptions", "queries"]) {
-    fs.rmSync(path.join(generatedRoot, dir), { recursive: true, force: true });
+    const folder = path.join(generatedRoot, dir);
+    fs.rmSync(folder, { recursive: true, force: true });
+    await mkdirp(folder);
+  }
+
+  function writeOperation(
+    kind: "mutation" | "subscription" | "query",
+    fieldName: string,
+    query: string,
+  ) {
+    const folder = kind === "query" ? "queries" : `${kind}s`;
+    const name = capitalize(fieldName);
+    const filename = `${name}.graphql`;
+    const override = path.join(__dirname, "..", "overrides", folder, filename);
+    const isOverride = fs.existsSync(override);
+    const source = isOverride
+      ? fs.readFileSync(override, "utf8")
+      : `${kind} ${name}${query.slice(kind.length)}`;
+    fs.writeFileSync(
+      path.join(generatedRoot, folder, filename),
+      prepareOperation(schema, name, source, isOverride),
+    );
   }
 
   const types = schemaJson.__schema.types;
@@ -208,29 +231,11 @@ async function run() {
       fields: parsedFields.length ? parsedFields : undefined,
     });
 
-    const mutationsFolderPath = path.join(
-      __dirname,
-      "..",
-      "resources",
-      "generated",
-      "mutations",
+    writeOperation(
+      "mutation",
+      field.name,
+      mutationBuilderObject.query.toString(),
     );
-    await mkdirp(mutationsFolderPath);
-
-    const overridePath = path.join(__dirname, "..", "overrides", "mutations");
-    const filename = `${capitalize(field.name)}.graphql`;
-    const filePath = path.join(mutationsFolderPath, filename);
-
-    // If we have an override, use it.
-    if (fs.existsSync(path.join(overridePath, filename)))
-      fs.copyFileSync(path.join(overridePath, filename), filePath);
-    else
-      fs.writeFileSync(
-        filePath,
-        `mutation ${capitalize(field.name)}${mutationBuilderObject.query
-          .toString()
-          .slice("mutation ".length)}`,
-      );
 
     mutationsCount++;
     mutationsSpinner.text = `Generating mutations ${chalk.gray(`(${brand(mutationsCount)}/${mutationType.fields.length})`)}`;
@@ -251,33 +256,11 @@ async function run() {
       fields: parsedFields.length ? parsedFields : undefined,
     });
 
-    const subscriptionsFolderPath = path.join(
-      __dirname,
-      "..",
-      "resources",
-      "generated",
-      "subscriptions",
+    writeOperation(
+      "subscription",
+      field.name,
+      subscriptionBuilderObject.query.toString(),
     );
-    await mkdirp(subscriptionsFolderPath);
-
-    const overridePath = path.join(
-      __dirname,
-      "..",
-      "overrides",
-      "subscriptions",
-    );
-    const filename = `${capitalize(field.name)}.graphql`;
-    const subPath = path.join(subscriptionsFolderPath, filename);
-    // If we have an override, use it.
-    if (fs.existsSync(path.join(overridePath, filename)))
-      fs.copyFileSync(path.join(overridePath, filename), subPath);
-    else
-      fs.writeFileSync(
-        subPath,
-        `subscription ${capitalize(field.name)}${subscriptionBuilderObject.query
-          .toString()
-          .slice("subscription ".length)}`,
-      );
 
     subscriptionsCount++;
     subscriptionsSpinner.text = `Generating subscriptions ${chalk.gray(`(${brand(subscriptionsCount)}/${subscriptionType.fields.length})`)}`;
@@ -309,28 +292,7 @@ async function run() {
       fields: parsedFields.length ? parsedFields : undefined,
     });
 
-    const queriesFolderPath = path.join(
-      __dirname,
-      "..",
-      "resources",
-      "generated",
-      "queries",
-    );
-    await mkdirp(queriesFolderPath);
-
-    const overridePath = path.join(__dirname, "..", "overrides", "queries");
-    const queryFileName = `${capitalize(field.name)}.graphql`;
-    const queryPath = path.join(queriesFolderPath, queryFileName);
-    // If we have an override, use it.
-    if (fs.existsSync(path.join(overridePath, queryFileName)))
-      fs.copyFileSync(path.join(overridePath, queryFileName), queryPath);
-    else
-      fs.writeFileSync(
-        queryPath,
-        `query ${capitalize(field.name)}${queryBuilderObject.query
-          .toString()
-          .slice("query ".length)}`,
-      );
+    writeOperation("query", field.name, queryBuilderObject.query.toString());
 
     queriesCount++;
     queriesSpinner.text = `Generating queries ${chalk.gray(`(${brand(queriesCount)}/${queryType.fields.length - skippedCount})`)}`;
