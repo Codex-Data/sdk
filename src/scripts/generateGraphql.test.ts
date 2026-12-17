@@ -34,10 +34,17 @@ const SCHEMA = `
     events: [EnhancedEvent!]
     assets: [AssetRecord!]
     getTokenBrief: TokenBriefResponse!
+    compare: Comparison
+    custom: Comparison
   }
-  type Mutation { ping: Boolean }
-  type Subscription { onTokens: [EnhancedToken!]! }
+  type Metrics { ${Array.from({ length: 900 }, (_, i) => `m${i}: Int`).join(" ")} }
+  type Pair { left: Metrics! right: Metrics! }
+  type Comparison { pair: Pair other: Pair }
+  type Mutation { ping: Boolean comparePairs: Comparison }
+  type Subscription { onTokens: [EnhancedToken!]! onComparison: Comparison }
 `;
+
+const override = "query Custom { custom { pair { left { m0 } } } }\n";
 
 describe("GraphQL generation", () => {
   let generated: string;
@@ -52,10 +59,12 @@ describe("GraphQL generation", () => {
       path.resolve(__dirname, "../../node_modules"),
       path.join(root, "node_modules"),
     );
-    copyFileSync(
-      path.join(__dirname, "generateGraphql.ts"),
-      path.join(scripts, "generateGraphql.ts"),
-    );
+    for (const file of ["generateGraphql.ts", "generateFragments.ts"]) {
+      copyFileSync(path.join(__dirname, file), path.join(scripts, file));
+    }
+    const overrides = path.join(root, "src/overrides/queries");
+    mkdirSync(overrides, { recursive: true });
+    writeFileSync(path.join(overrides, "Custom.graphql"), override);
     writeFileSync(path.join(resources, "schema.graphql"), SCHEMA);
     execFileSync(
       process.execPath,
@@ -72,6 +81,31 @@ describe("GraphQL generation", () => {
   const operation = (filename: string): string => {
     return readFileSync(path.join(generated, filename), "utf8");
   };
+
+  it.each([
+    "queries/Compare.graphql",
+    "mutations/ComparePairs.graphql",
+    "subscriptions/OnComparison.graphql",
+  ])("shares the four identical metric selections in %s", (filename) => {
+    const document = parse(operation(filename));
+    const [operationNode, fragment] = document.definitions;
+    if (fragment?.kind !== "FragmentDefinition")
+      throw new Error("Missing fragment");
+    expect(fragment.typeCondition.name.value).toBe("Metrics");
+    expect(fragment.selectionSet.selections).toHaveLength(900);
+    const spreads: string[] = [];
+    visit(operationNode, {
+      FragmentSpread(node) {
+        spreads.push(node.name.value);
+      },
+    });
+    expect(spreads).toEqual(Array(4).fill(fragment.name.value));
+    expect(validate(buildSchema(SCHEMA), document)).toEqual([]);
+  });
+
+  it("leaves manual overrides intact", () => {
+    expect(operation("queries/Custom.graphql")).toBe(override);
+  });
 
   it.each([
     "queries/FilterTokens.graphql",

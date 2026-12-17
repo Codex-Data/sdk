@@ -80,6 +80,16 @@ query GetWebhooks($bucketId: String, $bucketSortkey: String) {
 
 The shared generator omits `EnhancedToken.brief` from default queries and subscriptions, including nested tokens and union members. This avoids adding cache reads, compute units and brief text to existing SDK calls. Use a custom GraphQL selection such as `token { id brief { tagline } }` to opt in. The dedicated `getTokenBrief` query still selects its brief content.
 
+## Large operations
+
+For generated operations above 3,000 fields, the SDK can reuse one named fragment within each document.
+It chooses the repeated selection that saves the most fields. The type and selected fields must match at every use.
+The generator leaves manual overrides unchanged.
+
+Generation fails if any document, including an override, exceeds the router limit of 3,500 fields.
+The [Cosmo parser](https://github.com/wundergraph/graphql-go-tools/blob/v2.37.1/v2/pkg/astparser/tokenizer.go#L54-L119) also counts argument names, variable references and inline fragment type names inside selection sets.
+If a document still exceeds the limit, use an override to share more selections or request fewer fields.
+
 ## Current Overrides
 
 - **Queries**: FilterTokenWallets, GetEventLabels, GetNetworkConfigs, GetWebhooks
