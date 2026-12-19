@@ -27,7 +27,12 @@ beforeAll(async () => {
     "-C",
     packageDir,
   ]);
-  for (const dependency of ["graphql", "graphql-ws"]) {
+  for (const dependency of [
+    "graphql",
+    "graphql-request",
+    "graphql-ws",
+    "isomorphic-ws",
+  ]) {
     symlinkSync(
       join(packageRoot, "node_modules", dependency),
       join(fixture, "node_modules", dependency),
@@ -98,6 +103,36 @@ it.each(["import", "require"])(
          assert.equal(sdk.DEFAULT_EDGE_URL, "wss://fra.edge.codex.io/graphql");
          assert.equal(sdk.ROBINHOOD_EDGE_URL, "wss://iad.edge.codex.io/graphql");
          assert.equal(sdk.BNB_EDGE_URL, "wss://iad.edge.codex.io/graphql");`,
+      ],
+      { cwd: fixture, stdio: "pipe" },
+    );
+  },
+);
+
+it.each(["import", "require"])(
+  "loads the packed main export with Node %s",
+  (mode) => {
+    const imports =
+      mode === "import"
+        ? `import assert from "node:assert/strict";
+           import { createRequire } from "node:module";
+           import * as sdk from "@codex-data/sdk";
+           const cjs = createRequire(import.meta.url)("@codex-data/sdk");
+           assert.deepEqual(
+             Object.keys(sdk).sort(),
+             Object.keys(cjs).filter((key) => key !== "__esModule").sort(),
+           );`
+        : `const assert = require("node:assert/strict");
+           const sdk = require("@codex-data/sdk");`;
+    execFileSync(
+      process.execPath,
+      [
+        `--input-type=${mode === "import" ? "module" : "commonjs"}`,
+        "--eval",
+        `${imports}
+         const codex = new sdk.Codex("test-api-key");
+         assert.equal(typeof codex.queries.getNetworks, "function");
+         assert.equal(sdk.RankingDirection.Desc, "DESC");`,
       ],
       { cwd: fixture, stdio: "pipe" },
     );
