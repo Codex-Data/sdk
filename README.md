@@ -305,25 +305,25 @@ const unsubscribe = sdk.subscriptions.onEventsCreated(
 );
 ```
 
-## Stream Live EVM Transfers
+## Stream Live Transfers on Solana and EVM Networks
 
-[`onTransfersCreated`](https://docs.codex.io/api-reference/subscriptions/ontransferscreated) streams native coin and fungible token transfers on **supported EVM networks only**. It does not cover Solana. Use a Growth or Enterprise key with the default WebSocket endpoint (`wss://graph.codex.io/graphql`).
+[`onTransfersCreated`](https://docs.codex.io/api-reference/subscriptions/ontransferscreated) streams native coin and fungible token transfers on Solana and supported EVM networks. Use a Growth or Enterprise key with the default WebSocket endpoint (`wss://graph.codex.io/graphql`).
 
-This example tracks ETH transfers on Ethereum with an estimated value of at least $1,000. Use `"native"` for the network's native coin or a contract address for a fungible token.
+This example tracks USDC transfers on Solana with an estimated value of at least $1,000. Use the case-sensitive USDC mint address.
 
 ```typescript
 import { Codex } from "@codex-data/sdk";
 
 const sdk = new Codex(process.env.CODEX_API_KEY!);
 
+const input = {
+  networkId: 1399811149,
+  tokenAddresses: ["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"],
+  minValueUsd: "1000",
+};
+
 const unsubscribe = sdk.subscriptions.onTransfersCreated(
-  {
-    input: {
-      networkId: 1,
-      tokenAddresses: ["native"],
-      minValueUsd: "1000",
-    },
-  },
+  { input },
   {
     next: ({ data, errors }) => {
       if (errors?.length) console.error(errors);
@@ -338,8 +338,21 @@ const unsubscribe = sdk.subscriptions.onTransfersCreated(
 );
 ```
 
-Call `unsubscribe()` when you finish. The stream does not replay transfers you missed.
+Call `unsubscribe()` when you finish. The [live stream](https://docs.codex.io/recipes/wallets/transfers) can have gaps. It does not replay missed transfers.
 
+For native ETH on Ethereum, replace the `input` declaration with this one.
+
+```typescript
+const input = {
+  networkId: 1,
+  tokenAddresses: ["native"],
+  minValueUsd: "1000",
+};
+```
+
+- Use `"native"` for SOL or ETH, a mint address for a Solana token (including wrapped SOL), or a contract address for an EVM token.
+- For Solana tokens, use the token account owners in `fromAddresses` and `toAddresses`. Preserve the case of each address.
+- On Solana, `blockNumber` is the slot and `transactionHash` is the first transaction signature. Treat `position` as opaque.
 - Choose one `networkId` per subscription. Supply at least one of `tokenAddresses`, `fromAddresses` or `toAddresses`. To omit all three lists, even with `minValueUsd`, [request network-wide transfer access](mailto:hello@codex.io?subject=Network-wide%20Transfer%20Access) for your API key.
 - Each list accepts 1 to 200 entries. A transfer must match at least one entry in each list you supply.
 - To watch a wallet in both directions, use `fromAddresses` in one subscription and `toAddresses` in another.
@@ -557,7 +570,7 @@ IDs in the Codex API follow the pattern `address:networkId`:
 | [`onDetailedStatsUpdated`](https://docs.codex.io/api-reference/subscriptions/ondetailedstatsupdated)               | Live detailed stats updates                       |
 | [`onDetailedTokenStatsUpdated`](https://docs.codex.io/api-reference/subscriptions/ondetailedtokenstatsupdated)     | Live detailed token stats aggregated across pools |
 | [`onEventsCreated`](https://docs.codex.io/api-reference/subscriptions/oneventscreated)                             | Live buy/sell events for a pair                   |
-| [`onTransfersCreated`](https://docs.codex.io/api-reference/subscriptions/ontransferscreated)                       | Native coin and token transfers on EVM networks   |
+| [`onTransfersCreated`](https://docs.codex.io/api-reference/subscriptions/ontransferscreated)                       | Live transfers on Solana and supported EVM chains |
 | [`onPricesUpdated`](https://docs.codex.io/api-reference/subscriptions/onpricesupdated)                             | Real-time prices for multiple tokens              |
 | [`onUnconfirmedEventsCreated`](https://docs.codex.io/api-reference/subscriptions/onunconfirmedeventscreated)       | Unconfirmed (mempool) trade events                |
 | [`onTokenEventsCreated`](https://docs.codex.io/api-reference/subscriptions/ontokeneventscreated)                   | Live events across all pools for a token          |
